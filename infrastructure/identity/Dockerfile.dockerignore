@@ -1,0 +1,8 @@
+*
+!infrastructure/
+!infrastructure/identity/
+!infrastructure/identity/agentreplay-realm.json
+!infrastructure/identity/Caddyfile
+!infrastructure/identity/start-render.sh
+!infrastructure/mailpit/
+!infrastructure/mailpit/start.sh

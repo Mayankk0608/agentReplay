@@ -1,4 +1,4 @@
-"""Provision the restricted API role and apply migrations before a Render deploy."""
+"""Prepare scoped database roles and migrate the Render staging database."""
 
 import os
 from typing import Any
@@ -11,11 +11,12 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 
 API_ROLE = "agentreplay_api"
+IDENTITY_ROLE = "agentreplay_identity"
 MIGRATOR_ROLE = "agentreplay_migrator"
 
 
-def prepare_api_role(
-    owner: Connection[tuple[Any, ...]], database: str, password: str
+def ensure_login(
+    owner: Connection[tuple[Any, ...]], role_name: str, password: str
 ) -> None:
     role = owner.execute(
         """
@@ -25,38 +26,59 @@ def prepare_api_role(
             AND NOT EXISTS (SELECT 1 FROM pg_auth_members WHERE member = pg_roles.oid)
         FROM pg_roles WHERE rolname = %s
         """,
-        (API_ROLE,),
+        (role_name,),
     ).fetchone()
     if role is None:
         verifier = owner.pgconn.encrypt_password(
-            password.encode(), API_ROLE.encode(), b"scram-sha-256"
+            password.encode(), role_name.encode(), b"scram-sha-256"
         ).decode()
         owner.execute(
             sql.SQL("CREATE ROLE {} LOGIN PASSWORD {}").format(
-                sql.Identifier(API_ROLE), sql.Literal(verifier)
+                sql.Identifier(role_name), sql.Literal(verifier)
             )
         )
     elif not role[0]:
-        raise ValueError(
-            "The API role has unexpected privileges in the staging database."
-        )
+        raise ValueError("A staging service role has unexpected database privileges.")
 
+
+def prepare_roles(
+    owner: Connection[tuple[Any, ...]],
+    database: str,
+    api_password: str,
+    identity_password: str,
+) -> None:
+    ensure_login(owner, API_ROLE, api_password)
+    ensure_login(owner, IDENTITY_ROLE, identity_password)
     database_name = sql.Identifier(database)
     api_role = sql.Identifier(API_ROLE)
+    identity_role = sql.Identifier(IDENTITY_ROLE)
     owner.execute(
         sql.SQL("REVOKE ALL ON DATABASE {} FROM PUBLIC").format(database_name)
     )
     owner.execute(
-        sql.SQL("GRANT CONNECT ON DATABASE {} TO {}").format(database_name, api_role)
+        sql.SQL("GRANT CONNECT ON DATABASE {} TO {}, {}").format(
+            database_name, api_role, identity_role
+        )
     )
     owner.execute("REVOKE ALL ON SCHEMA public FROM PUBLIC")
     owner.execute(sql.SQL("GRANT USAGE ON SCHEMA public TO {}").format(api_role))
-    can_create = owner.execute(
-        "SELECT has_schema_privilege(%s, 'public', 'CREATE')", (API_ROLE,)
+    owner.execute("CREATE SCHEMA IF NOT EXISTS keycloak")
+    owner.execute("REVOKE ALL ON SCHEMA keycloak FROM PUBLIC")
+    owner.execute(
+        sql.SQL("GRANT USAGE, CREATE ON SCHEMA keycloak TO {}").format(identity_role)
+    )
+    privileges = owner.execute(
+        """
+        SELECT has_schema_privilege(%s, 'public', 'CREATE'),
+               has_schema_privilege(%s, 'keycloak', 'USAGE'),
+               has_schema_privilege(%s, 'public', 'USAGE'),
+               has_schema_privilege(%s, 'keycloak', 'CREATE')
+        """,
+        (API_ROLE, API_ROLE, IDENTITY_ROLE, IDENTITY_ROLE),
     ).fetchone()
-    if can_create is None or can_create[0]:
+    if privileges != (False, False, False, True):
         raise ValueError(
-            "The API role can create schema objects in the staging database."
+            "The staging database roles lack the expected schema isolation."
         )
 
 
@@ -72,9 +94,10 @@ def main() -> None:
         raise ValueError(
             "The migration connection must use the staging database owner."
         )
-    password = os.environ["PGPASSWORD"]
-    if not password:
-        raise ValueError("The staging API role password is empty.")
+    api_password = os.environ["PGPASSWORD"]
+    identity_password = os.environ["RENDER_IDENTITY_DATABASE_PASSWORD"]
+    if not api_password or not identity_password:
+        raise ValueError("The staging database role password is empty.")
 
     with connect(
         owner_url.render_as_string(hide_password=False),
@@ -84,13 +107,17 @@ def main() -> None:
         owner.execute("SET statement_timeout = '60s'")
         owner.execute("SELECT pg_advisory_lock(1952557095, 1)")
         with owner.transaction():
-            prepare_api_role(owner, database, password)
+            prepare_roles(owner, database, api_password, identity_password)
 
-        runtime_url = owner_url.set(username=API_ROLE, password=password)
-        with connect(
-            runtime_url.render_as_string(hide_password=False), connect_timeout=5
-        ) as api:
-            api.execute("SELECT 1")
+        for role_name, password in (
+            (API_ROLE, api_password),
+            (IDENTITY_ROLE, identity_password),
+        ):
+            login = owner_url.set(username=role_name, password=password)
+            with connect(
+                login.render_as_string(hide_password=False), connect_timeout=5
+            ):
+                pass
 
         os.environ["DATABASE_URL"] = owner_url.set(
             drivername="postgresql+psycopg"

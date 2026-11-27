@@ -6,15 +6,11 @@ projects:
           - type: web
             name: agentreplay-staging-web
             runtime: docker
-            rootDir: apps/web
-            dockerfilePath: ./Dockerfile
+            dockerfilePath: ./infrastructure/render/Dockerfile
             dockerContext: .
             plan: free
             region: oregon
             healthCheckPath: /
-            dockerCommand: >-
-              /bin/sh -ec 'export AGENTREPLAY_API_ORIGIN="http://${AGENTREPLAY_API_HOST:?}:8000";
-              exec node server.js'
             envVars:
               - key: PORT
                 value: "3000"
@@ -23,27 +19,18 @@ projects:
                   type: web
                   name: agentreplay-staging-web
                   envVarKey: RENDER_EXTERNAL_URL
-              - key: AGENTREPLAY_API_HOST
+              - key: AGENTREPLAY_ORIGIN
                 fromService:
-                  type: pserv
-                  name: agentreplay-staging-api
-                  property: host
-
-          - type: pserv
-            name: agentreplay-staging-api
-            runtime: docker
-            rootDir: apps/api
-            plan: 0.5c-512mb
-            region: oregon
-            preDeployCommand: python -m agentreplay_api.render_migrate
-            dockerCommand: >-
-              /bin/sh -ec 'unset RENDER_MIGRATION_DATABASE_URL;
-              export OIDC_ISSUER="${AGENTREPLAY_IDENTITY_ORIGIN:?}/realms/agentreplay";
-              exec uvicorn agentreplay_api.main:create_app --factory --host 0.0.0.0
-              --port 8000 --no-proxy-headers --no-access-log'
-            envVars:
-              - key: PORT
-                value: "8000"
+                  type: web
+                  name: agentreplay-staging-web
+                  envVarKey: RENDER_EXTERNAL_URL
+              - key: AGENTREPLAY_IDENTITY_ORIGIN
+                fromService:
+                  type: web
+                  name: agentreplay-staging-identity
+                  envVarKey: RENDER_EXTERNAL_URL
+              - key: AGENTREPLAY_SECRET
+                generateValue: true
               - key: DATABASE_URL
                 value: "postgresql+psycopg://"
               - key: PGHOST
@@ -64,33 +51,31 @@ projects:
                 fromDatabase:
                   name: agentreplay-staging-app-db
                   property: connectionString
-              - key: AGENTREPLAY_SECRET
-                generateValue: true
-              - key: AGENTREPLAY_ORIGIN
-                fromService:
-                  type: web
-                  name: agentreplay-staging-web
-                  envVarKey: RENDER_EXTERNAL_URL
-              - key: AGENTREPLAY_IDENTITY_ORIGIN
+              - key: RENDER_IDENTITY_DATABASE_PASSWORD
                 fromService:
                   type: web
                   name: agentreplay-staging-identity
-                  envVarKey: RENDER_EXTERNAL_URL
+                  envVarKey: KC_DB_PASSWORD
 
           - type: web
             name: agentreplay-staging-identity
             runtime: docker
-            rootDir: infrastructure/identity
-            plan: 1c-2g
+            dockerfilePath: ./infrastructure/identity/Dockerfile
+            dockerContext: .
+            plan: free
             region: oregon
             healthCheckPath: /realms/agentreplay/.well-known/openid-configuration
             envVars:
               - key: PORT
-                value: "8080"
+                value: "10000"
               - key: KC_HTTP_ENABLED
                 value: "true"
+              - key: KC_HTTP_HOST
+                value: "127.0.0.1"
               - key: KC_PROXY_HEADERS
                 value: xforwarded
+              - key: KC_PROXY_TRUSTED_ADDRESSES
+                value: "127.0.0.1"
               - key: KC_HOSTNAME
                 fromService:
                   type: web
@@ -98,24 +83,22 @@ projects:
                   envVarKey: RENDER_EXTERNAL_URL
               - key: KC_DB_URL_HOST
                 fromDatabase:
-                  name: agentreplay-staging-identity-db
+                  name: agentreplay-staging-app-db
                   property: host
               - key: KC_DB_URL_DATABASE
                 fromDatabase:
-                  name: agentreplay-staging-identity-db
+                  name: agentreplay-staging-app-db
                   property: database
+              - key: KC_DB_SCHEMA
+                value: keycloak
               - key: KC_DB_URL_PROPERTIES
-                value: "?sslmode=require"
+                value: "?sslmode=require&currentSchema=keycloak"
               - key: KC_DB_USERNAME
-                fromDatabase:
-                  name: agentreplay-staging-identity-db
-                  property: user
+                value: agentreplay_identity
               - key: KC_DB_PASSWORD
-                fromDatabase:
-                  name: agentreplay-staging-identity-db
-                  property: password
+                generateValue: true
               - key: KC_DB_POOL_MAX_SIZE
-                value: "10"
+                value: "5"
               - key: KC_BOOTSTRAP_ADMIN_USERNAME
                 value: agentreplay_staging_admin
               - key: KC_BOOTSTRAP_ADMIN_PASSWORD
@@ -126,23 +109,9 @@ projects:
                   name: agentreplay-staging-web
                   envVarKey: RENDER_EXTERNAL_URL
               - key: AGENTREPLAY_SMTP_HOST
-                fromService:
-                  type: web
-                  name: agentreplay-staging-mail
-                  property: host
+                value: "127.0.0.1"
               - key: AGENTREPLAY_SMTP_PORT
                 value: "1025"
-
-          - type: web
-            name: agentreplay-staging-mail
-            runtime: docker
-            rootDir: infrastructure/mailpit
-            plan: 0.5c-512mb
-            region: oregon
-            healthCheckPath: /livez
-            envVars:
-              - key: PORT
-                value: "8025"
               - key: MAILPIT_UI_PASSWORD
                 generateValue: true
 
@@ -151,15 +120,6 @@ projects:
             databaseName: agentreplay
             user: agentreplay_migrator
             postgresMajorVersion: "17"
-            plan: 0.1c-256mb
+            plan: free
             region: oregon
-            diskSizeGB: 1
-            ipAllowList: []
-          - name: agentreplay-staging-identity-db
-            databaseName: keycloak
-            user: agentreplay_identity
-            postgresMajorVersion: "17"
-            plan: 0.1c-256mb
-            region: oregon
-            diskSizeGB: 1
             ipAllowList: []

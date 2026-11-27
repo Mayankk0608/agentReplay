@@ -67,11 +67,13 @@ Use `127.0.0.1` for both the application and Keycloak so the loopback callback m
 
 ## Render staging
 
-[render.yaml](render.yaml) defines the AgentReplay staging environment with a web service, a private API, Keycloak, and a password-protected Mailpit inbox. Render provisions separate PostgreSQL databases for identity and application data. The API pre-deploy command creates its restricted login and migrates the schema. The serving process uses that login and drops the migration connection variable before starting.
+[render.yaml](render.yaml) defines a staging environment with two free web services and one free PostgreSQL instance. The first service runs Next.js and the loopback-only FastAPI server. The second serves Keycloak and the password-protected Mailpit inbox over HTTPS. Keycloak and FastAPI use separate database roles and schemas. The app migrates the database at startup and removes the migration credentials before starting FastAPI.
 
-After the Blueprint has applied and the services are live, register on the Render web service with a fictional address. Open the Render Mailpit URL as `tester` using the `MAILPIT_UI_PASSWORD` stored in that service's Environment settings. Follow the verification link and create a workspace, project and ingestion key in the hosted app.
+After the Blueprint has applied and both services are live, open `/register` on the app's Render URL and use a fictional email address. Open `/mailpit/` on the identity service's Render URL. Sign in as `tester` using `MAILPIT_UI_PASSWORD` from the identity service's Environment settings. Follow the verification link and create a workspace, project and ingestion key in the hosted app.
 
 Set `AGENTREPLAY_API_URL` to the hosted web origin and use the hosted project ID and key to record the example. Strict replay runs through the developer-operated Linux CLI.
+
+The free web services sleep after 15 minutes without traffic and share the workspace's monthly free instance hours. The free PostgreSQL instance expires after 30 days. Use this deployment for temporary demos with synthetic data. [Render Free limits](https://render.com/docs/free)
 
 ## Verify code
 
