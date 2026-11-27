@@ -1,0 +1,79 @@
+{
+  "suite_version": 1,
+  "suite_id": "87a19a57-0f5d-4903-8ef3-84ad02c78335",
+  "cases": [
+    {
+      "id": "371e76a8-3601-4015-ac2e-d0220108cd4b",
+      "revision": 1,
+      "fixture": {
+        "fixture": {
+          "bundle_version": 1,
+          "schema_version": 1,
+          "adapter_version": 1,
+          "run_id": "b02590ea-1e7d-4771-afc8-a48b589900fb",
+          "source_revision": "ea95c9a7a5365516b03c6812a81f623e1620f499d4beb4ffdb38b7a5b6ea8934",
+          "agent_version": "buggy",
+          "input": {
+            "order_id": "demo_1042"
+          },
+          "recorded_output": {
+            "eligible": true
+          },
+          "recorded_outcome": "error",
+          "boundaries": [
+            {
+              "index": 1,
+              "event_id": "b0325ae8-877b-422f-8d1a-3292a8c14963",
+              "kind": "model.call",
+              "site": "refund.choose-evidence",
+              "arguments": {
+                "input": "Choose evidence for a refund eligibility check.",
+                "model": "fictional-refund-model"
+              },
+              "result": {
+                "output_text": "Read the order age and the refund policy."
+              }
+            },
+            {
+              "index": 2,
+              "event_id": "3f2464ad-21d7-406a-bd20-172b5de58969",
+              "kind": "tool.call",
+              "site": "refund.order",
+              "arguments": {
+                "order_id": "demo_1042"
+              },
+              "result": {
+                "order_age_days": 45
+              }
+            },
+            {
+              "index": 3,
+              "event_id": "a6bf6340-d0c9-4777-b4f5-13c262618962",
+              "kind": "tool.call",
+              "site": "refund.policy",
+              "arguments": {
+                "region": "demo"
+              },
+              "result": {
+                "window_days": 30
+              }
+            }
+          ]
+        },
+        "sha256": "fa56d175d8d75fb672d7d106e28dd81a686b517deda1d3f1ae98df367d9ca46f"
+      },
+      "assertions": [
+        {
+          "kind": "output_equals",
+          "field": "eligible",
+          "value": false
+        },
+        {
+          "kind": "tool_forbidden",
+          "field": "refund.issue",
+          "value": null
+        }
+      ]
+    }
+  ]
+}

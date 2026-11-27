@@ -1,0 +1,56 @@
+{
+  "realm": "agentreplay",
+  "displayName": "AgentReplay",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": true,
+  "resetPasswordAllowed": true,
+  "verifyEmail": true,
+  "bruteForceProtected": true,
+  "failureFactor": 5,
+  "maxFailureWaitSeconds": 900,
+  "accessCodeLifespan": 60,
+  "accessCodeLifespanUserAction": 600,
+  "accessCodeLifespanLogin": 600,
+  "actionTokenGeneratedByUserLifespan": 600,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 28800,
+  "passwordPolicy": "length(12) and notUsername",
+  "smtpServer": {
+    "host": "${AGENTREPLAY_SMTP_HOST}",
+    "port": "${AGENTREPLAY_SMTP_PORT}",
+    "from": "workspace@agentreplay.example",
+    "fromDisplayName": "AgentReplay local development",
+    "auth": "false",
+    "starttls": "false",
+    "ssl": "false"
+  },
+  "clients": [
+    {
+      "clientId": "agentreplay",
+      "name": "AgentReplay Workspace",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "rootUrl": "${AGENTREPLAY_SITE_ORIGIN}",
+      "baseUrl": "${AGENTREPLAY_SITE_ORIGIN}/app/projects",
+      "redirectUris": ["${AGENTREPLAY_SITE_ORIGIN}/api/v1/auth/callback"],
+      "webOrigins": [],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${AGENTREPLAY_SITE_ORIGIN}/login"
+      },
+      "defaultClientScopes": ["profile", "email", "roles", "web-origins", "acr"],
+      "optionalClientScopes": []
+    }
+  ],
+  "requiredActions": [
+    {"alias": "VERIFY_EMAIL", "name": "Verify Email", "providerId": "VERIFY_EMAIL", "enabled": true, "defaultAction": true, "priority": 40, "config": {}},
+    {"alias": "UPDATE_PASSWORD", "name": "Update Password", "providerId": "UPDATE_PASSWORD", "enabled": true, "defaultAction": true, "priority": 50, "config": {}}
+  ]
+}

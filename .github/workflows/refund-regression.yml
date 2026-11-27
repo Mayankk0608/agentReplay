@@ -1,0 +1,43 @@
+name: Refund regression example
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Fictional agent revision
+        type: choice
+        required: true
+        options:
+          - fixed
+          - buggy
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+      - name: Run the approved fictional regression
+        env:
+          CANDIDATE_VERSION: ${{ inputs.revision }}
+          PYTHONPATH: packages/sdk/src:packages/cli/src
+        run: |
+          python -m agentreplay_cli test \
+            --suite examples/refund-regression.json \
+            --agent examples/refund_agent.py \
+            --candidate-version "$CANDIDATE_VERSION" \
+            --report "$RUNNER_TEMP/refund-report.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: refund-regression-report
+          path: ${{ runner.temp }}/refund-report.json
+          retention-days: 5

@@ -1,0 +1,82 @@
+name: Foundation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version-file: .python-version
+
+      - name: Install locked dependencies
+        run: |
+          python -m pip install uv==0.13.9
+          npm --prefix apps/web ci --no-audit --no-fund
+          uv sync --project apps/api --locked --no-python-downloads
+
+      - name: Check, test and audit
+        run: make check test audit
+
+      - name: Verify the web preview in Chromium
+        run: |
+          npm --prefix apps/web exec -- playwright install --with-deps --only-shell chromium
+          npm --prefix apps/web run build
+          npm --prefix apps/web run test:e2e
+
+      - name: Build and start fresh Compose stack
+        run: |
+          make init-env
+          docker compose up --build --wait --wait-timeout 90
+
+      - name: Verify HTTP, migration and database role
+        run: |
+          make smoke && make migrate && make smoke
+
+      - name: Verify real account and project flows
+        env:
+          AGENTREPLAY_TEST_BASE: http://127.0.0.1:3000
+          AGENTREPLAY_TEST_MAIL: http://127.0.0.1:8025
+        run: npm --prefix apps/web run test:e2e -- accounts.spec.ts
+
+      - name: Install and verify Trivy
+        run: |
+          cd "$RUNNER_TEMP"
+          curl --fail --silent --show-error --location \
+            https://github.com/aquasecurity/trivy/releases/download/v0.76.2/trivy_0.76.2_Linux-64bit.tar.gz \
+            --output trivy_0.76.2_Linux-64bit.tar.gz
+          printf '%s\n' 'bc0fc726e017b8927a62b2d3531d7a84ee01769daf5c99ed866dced54089fdbf  trivy_0.76.2_Linux-64bit.tar.gz' | sha256sum --check
+          mkdir -p trivy-bin
+          tar -xzf trivy_0.76.2_Linux-64bit.tar.gz -C trivy-bin trivy
+          echo "$RUNNER_TEMP/trivy-bin" >> "$GITHUB_PATH"
+
+      - name: Report all high and critical image advisories
+        run: make scan-report
+
+      - name: Gate the preview on fixable image advisories
+        run: make scan-fixable
+
+      - name: Stop Compose stack
+        if: always()
+        run: |
+          if [ -f .env ]; then docker compose down --volumes; fi

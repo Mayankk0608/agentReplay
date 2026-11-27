@@ -1,0 +1,119 @@
+.auth-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  min-block-size: 100dvh;
+}
+.auth-form-pane,
+.auth-visual {
+  background: var(--surface);
+  color: var(--text);
+  padding: clamp(24px, 5vw, 72px);
+}
+.auth-form-pane {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  align-items: start;
+}
+.auth-content {
+  max-inline-size: 390px;
+  inline-size: 100%;
+  justify-self: center;
+  align-self: center;
+  padding-block: 36px;
+}
+.auth-content h1,
+.auth-visual h2 {
+  font-size: clamp(35px, 4.2vw, 60px);
+  letter-spacing: -0.07em;
+  line-height: 1.03;
+  font-weight: 600;
+}
+.auth-content p {
+  margin-block: 14px 22px;
+  color: var(--text-muted);
+}
+.auth-fields {
+  display: grid;
+  gap: 12px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.auth-fields label {
+  display: grid;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+.auth-fields input {
+  min-inline-size: 0;
+  min-block-size: 41px;
+  padding: 8px;
+  border: 1px solid var(--divider);
+  border-radius: var(--radius-input);
+  background: var(--surface-inset);
+  color: var(--text);
+}
+.auth-demo-action {
+  margin-block-start: 20px;
+}
+.auth-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin-block: 18px;
+  font-size: 14px;
+}
+.auth-visual {
+  display: grid;
+  align-content: center;
+  background: var(--surface-inset);
+}
+.auth-visual > div {
+  max-inline-size: 520px;
+  margin-inline: auto;
+}
+.auth-visual-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--link);
+  font: 13px var(--font-mono);
+}
+.auth-visual h2 {
+  margin-block: 18px;
+}
+.auth-visual code {
+  color: var(--text-muted);
+  font-size: 13px;
+}
+.auth-visual ol {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+  border-top: 1px solid var(--divider);
+}
+.auth-visual li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--divider);
+  font-size: 14px;
+}
+.auth-visual li[data-failed="true"] {
+  color: var(--link);
+}
+
+@media (max-width: 760px) {
+  .auth-preview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-form-pane,
+  .auth-visual {
+    padding: 24px;
+  }
+  .auth-visual {
+    min-block-size: 330px;
+  }
+}
