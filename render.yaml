@@ -7,6 +7,8 @@ projects:
             name: agentreplay-staging-web
             runtime: docker
             rootDir: apps/web
+            dockerfilePath: ./Dockerfile
+            dockerContext: .
             plan: free
             region: oregon
             healthCheckPath: /
