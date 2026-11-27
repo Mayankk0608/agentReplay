@@ -65,6 +65,14 @@ Use `127.0.0.1` for both the application and Keycloak so the loopback callback m
 
 `AGENTREPLAY_SITE_URL` can set the origin used for canonical URLs, Open Graph metadata and the sitemap at build time. The default is `http://localhost:3000`. The internal preview carries noindex metadata and blocks crawling.
 
+## Render staging
+
+[render.yaml](render.yaml) defines the AgentReplay staging environment with a web service, a private API, Keycloak, and a password-protected Mailpit inbox. Render provisions separate PostgreSQL databases for identity and application data. The API pre-deploy command creates its restricted login and migrates the schema. The serving process uses that login and drops the migration connection variable before starting.
+
+After the Blueprint has applied and the services are live, register on the Render web service with a fictional address. Open the Render Mailpit URL as `tester` using the `MAILPIT_UI_PASSWORD` stored in that service's Environment settings. Follow the verification link and create a workspace, project and ingestion key in the hosted app.
+
+Set `AGENTREPLAY_API_URL` to the hosted web origin and use the hosted project ID and key to record the example. Strict replay runs through the developer-operated Linux CLI.
+
 ## Verify code
 
 Use Node 24.22.3 with npm, Python 3.12.14, uv 0.13.9 and Make. The runtime version files and lockfiles define the local and CI toolchains.

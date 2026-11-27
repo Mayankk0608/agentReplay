@@ -2,6 +2,7 @@ FROM node:24.22.3-bookworm-slim AS build
 
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
+ARG AGENTREPLAY_SITE_URL
 
 RUN --mount=type=bind,target=/source \
     --mount=type=secret,id=build_ca \
@@ -9,7 +10,7 @@ RUN --mount=type=bind,target=/source \
     && cp -r /source/app /source/next.config.ts /source/tsconfig.json \
       /source/package.json /source/package-lock.json /app/ \
     && npm ci --no-audit --no-fund --cache /tmp/npm-cache \
-    && npm run build \
+    && AGENTREPLAY_SITE_URL="${AGENTREPLAY_SITE_URL:-http://localhost:3000}" npm run build \
     && cp -r .next/static .next/standalone/.next/static \
     && rm -rf node_modules .next/cache /tmp/npm-cache
 

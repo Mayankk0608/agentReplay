@@ -176,3 +176,9 @@ Phase 2 covers the public site and application shell and requires explicit user 
 
 - PostgreSQL rejected the configured passwords for both the migration and API roles on an existing volume. Updated both role passwords through the local PostgreSQL socket and verified both logins over TCP. The stack reused the existing volume.
 - `docker compose up -d --no-build --wait --wait-timeout 120` started the API and the migration job exited with status 0. The first smoke check timed out at Keycloak discovery. After that endpoint responded, `python scripts/smoke.py` passed and verified the web app, API readiness, Alembic head `0004_analysis`, restricted API grants, Keycloak discovery and Mailpit. Fresh image builds and release scans remain pending.
+
+## Render staging preparation
+
+- Added `render.yaml` for the AgentReplay staging environment. Its four compute services use the same region. The web app reaches the API privately and Keycloak sends verification mail to Mailpit over private SMTP. Render generates the passwords and signing secret.
+- The API pre-deploy initializes its PostgreSQL login and migrates under the database owner. The API start command removes the migration connection variable. Disposable PostgreSQL verified two migration passes, rejection of a mismatched API password and Alembic head `0004_analysis` with a login that lacks schema creation privileges.
+- Render's published JSON Schema accepted the Blueprint. The staging Mailpit image rejected unauthenticated inbox access and captured a synthetic SMTP message. Render deploy and hosted account, mail and recording checks remain pending.
